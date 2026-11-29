@@ -37,8 +37,19 @@ public static class RpcLoopback
     ///     from the matching <see cref="InnerNetClient.StartRpcImmediately" /> call.
     /// </summary>
     private static readonly Dictionary<IntPtr, int> PendingTargets = new();
+    private static readonly HashSet<string> ReportedIssues = new();
 
-    internal static void Reset() => PendingTargets.Clear();
+    internal static void Reset()
+    {
+        PendingTargets.Clear();
+        ReportedIssues.Clear();
+    }
+
+    private static void LogOnce(string key, Action log)
+    {
+        if (ReportedIssues.Add(key))
+            log();
+    }
 
     [HarmonyPostfix]
     [HarmonyPatch(nameof(InnerNetClient.StartRpcImmediately))]
@@ -90,7 +101,8 @@ public static class RpcLoopback
 
             if (envelope.Tag != GameDataToFlag)
             {
-                MCIPlugin.Logger.LogError($"Dropped an rpc aimed at bot {targetClientId}: expected envelope tag {GameDataToFlag}, got {envelope.Tag}.");
+                LogOnce($"envelope:{envelope.Tag}", () =>
+                    MCIPlugin.Logger.LogError($"Dropped an rpc aimed at bot {targetClientId}: expected envelope tag {GameDataToFlag}, got {envelope.Tag}."));
                 return;
             }
 
@@ -110,7 +122,8 @@ public static class RpcLoopback
 
                 if (target == null)
                 {
-                    MCIPlugin.Logger.LogWarning($"Dropped rpc {callId} for bot {targetClientId}: no object with net id {netId}.");
+                    LogOnce($"missing-object:{callId}", () =>
+                        MCIPlugin.Logger.LogWarning($"Dropped rpc {callId} for bot {targetClientId}: no object with net id {netId}."));
                     continue;
                 }
 
@@ -119,7 +132,8 @@ public static class RpcLoopback
         }
         catch (Exception e)
         {
-            MCIPlugin.Logger.LogError($"Failed to loop back an rpc aimed at bot {targetClientId}: {e}");
+            LogOnce($"dispatch:{e.GetType().FullName}:{e.Message}", () =>
+                MCIPlugin.Logger.LogError($"Failed to loop back an rpc aimed at bot {targetClientId}: {e}"));
         }
         finally
         {

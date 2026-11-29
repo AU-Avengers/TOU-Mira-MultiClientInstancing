@@ -15,6 +15,7 @@ using TownOfUs.Utilities;
 using UnityEngine;
 
 namespace MCI.Components;
+
 public class Debugger : MonoBehaviour
 {
     [HideFromIl2Cpp]
@@ -145,68 +146,68 @@ public class Debugger : MonoBehaviour
             if (GUILayout.Button("Revive Self"))
             {
                 var inMeetingOrExile = ExileController.Instance != null || MeetingHud.Instance != null;
-                    if (!PlayerControl.LocalPlayer.HasDied())
+                if (!PlayerControl.LocalPlayer.HasDied())
+                {
+                    return;
+                }
+
+                var roleWhenAlive = PlayerControl.LocalPlayer.GetRoleWhenAlive();
+
+                var body = FindObjectsOfType<DeadBody>()
+                    .FirstOrDefault(b => b.ParentId == PlayerControl.LocalPlayer.PlayerId);
+                var position = new Vector2(PlayerControl.LocalPlayer.transform.localPosition.x, PlayerControl.LocalPlayer.transform.localPosition.y);
+
+                if (body != null)
+                {
+                    position = new Vector2(body.transform.localPosition.x,
+                        body.transform.localPosition.y + 0.3636f);
+                    Destroy(body.gameObject);
+                }
+
+                GameHistory.ClearMurder(PlayerControl.LocalPlayer);
+
+                PlayerControl.LocalPlayer.Revive();
+
+                if (!inMeetingOrExile)
+                {
+                    PlayerControl.LocalPlayer.transform.position = position;
+                    PlayerControl.LocalPlayer.NetTransform.RpcSnapTo(position);
+
+                    if (PlayerControl.LocalPlayer.MyPhysics.body != null)
                     {
-                        return;
+                        PlayerControl.LocalPlayer.MyPhysics.body.position = position;
+                        Physics2D.SyncTransforms();
                     }
+                }
 
-                    var roleWhenAlive = PlayerControl.LocalPlayer.GetRoleWhenAlive();
+                if (ModCompatibility.IsSubmerged())
+                {
+                    ModCompatibility.ChangeFloor(PlayerControl.LocalPlayer.transform.position.y > -7);
+                }
 
-                    var body = FindObjectsOfType<DeadBody>()
-                        .FirstOrDefault(b => b.ParentId == PlayerControl.LocalPlayer.PlayerId);
-                    var position = new Vector2(PlayerControl.LocalPlayer.transform.localPosition.x, PlayerControl.LocalPlayer.transform.localPosition.y);
+                PlayerControl.LocalPlayer.ChangeRole((ushort)roleWhenAlive.Role, recordRole: false);
 
-                    if (body != null)
+                if (PlayerControl.LocalPlayer.Data.Role is IAnimated animatedRole)
+                {
+                    animatedRole.IsVisible = true;
+                    animatedRole.SetVisible();
+                }
+
+                foreach (var button in CustomButtonManager.Buttons.Where(x => x.Enabled(PlayerControl.LocalPlayer.Data.Role))
+                             .OfType<IAnimated>())
+                {
+                    button.IsVisible = true;
+                    button.SetVisible();
+                }
+
+                foreach (var modifier in PlayerControl.LocalPlayer.GetModifiers<GameModifier>().Where(x => x is IAnimated))
+                {
+                    if (modifier is IAnimated animatedMod)
                     {
-                        position = new Vector2(body.transform.localPosition.x,
-                            body.transform.localPosition.y + 0.3636f);
-                        Destroy(body.gameObject);
+                        animatedMod.IsVisible = true;
+                        animatedMod.SetVisible();
                     }
-
-                    GameHistory.ClearMurder(PlayerControl.LocalPlayer);
-
-                    PlayerControl.LocalPlayer.Revive();
-
-                    if (!inMeetingOrExile)
-                    {
-                        PlayerControl.LocalPlayer.transform.position = position;
-                        PlayerControl.LocalPlayer.NetTransform.RpcSnapTo(position);
-
-                        if (PlayerControl.LocalPlayer.MyPhysics.body != null)
-                        {
-                            PlayerControl.LocalPlayer.MyPhysics.body.position = position;
-                            Physics2D.SyncTransforms();
-                        }
-                    }
-
-                    if (ModCompatibility.IsSubmerged())
-                    {
-                        ModCompatibility.ChangeFloor(PlayerControl.LocalPlayer.transform.position.y > -7);
-                    }
-
-                    PlayerControl.LocalPlayer.ChangeRole((ushort)roleWhenAlive.Role, recordRole: false);
-
-                    if (PlayerControl.LocalPlayer.Data.Role is IAnimated animatedRole)
-                    {
-                        animatedRole.IsVisible = true;
-                        animatedRole.SetVisible();
-                    }
-
-                    foreach (var button in CustomButtonManager.Buttons.Where(x => x.Enabled(PlayerControl.LocalPlayer.Data.Role))
-                                 .OfType<IAnimated>())
-                    {
-                        button.IsVisible = true;
-                        button.SetVisible();
-                    }
-
-                    foreach (var modifier in PlayerControl.LocalPlayer.GetModifiers<GameModifier>().Where(x => x is IAnimated))
-                    {
-                        if (modifier is IAnimated animatedMod)
-                        {
-                            animatedMod.IsVisible = true;
-                            animatedMod.SetVisible();
-                        }
-                    }
+                }
             }
 
             if (GUILayout.Button("Revive All"))

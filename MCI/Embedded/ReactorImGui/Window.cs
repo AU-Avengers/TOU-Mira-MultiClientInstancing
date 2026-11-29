@@ -28,9 +28,7 @@ public class Window
         if (Enabled)
         {
             if (Event.current.type == EventType.Layout)
-            {
                 Rect = Rect.ResetSize();
-            }
 
             GUI.skin.label.wordWrap = false;
             Rect = GUILayout.Window(Id, Rect, Func, Title, GUILayout.MinWidth(GUI.skin.label.CalcSize(new GUIContent(Title)).x * 2));
